@@ -268,6 +268,10 @@ footer small{display:block;margin-top:18px;color:#b8c7a6;font-size:12px}
 .winner .w-k{font-weight:800;letter-spacing:.04em;font-size:15px}
 .winner .w-name{font-family:var(--serif);font-size:clamp(34px,5vw,52px);line-height:1.1;margin:8px 0 4px;white-space:pre-wrap}
 .winner .w-sub{font-size:14px;opacity:.9}
+.fixtoggle{margin:0 0 16px;background:var(--mint);border-radius:12px;padding:12px 14px}
+.fixbox{border:1px dashed var(--sage);border-radius:12px;padding:14px;margin:0 0 18px}
+.fixbox[hidden]{display:none}
+.fixbox p{font-size:13px;color:var(--muted);margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -414,6 +418,11 @@ footer small{display:block;margin-top:18px;color:#b8c7a6;font-size:12px}
         <div class="closed-note" id="closedNote" hidden role="status"></div>
         <form id="entryForm" novalidate>
           <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+          <label class="check fixtoggle"><input type="checkbox" id="fixMode"><span><b>I already signed up this week and need to fix a mistake</b> (wrong phone number, name or state).</span></label>
+          <div class="fixbox" id="fixBox" hidden>
+            <div class="field"><label for="fixPhone">Phone number you entered before *</label><input id="fixPhone" type="tel" placeholder="The number with the mistake"></div>
+            <p>Then fill out the rest of the form with your <b>correct</b> information. We'll fix your entry instead of adding you twice.</p>
+          </div>
           <div class="fields">
             <div class="field"><label for="first">First name *</label><input id="first" autocomplete="given-name" maxlength="60" required></div>
             <div class="field"><label for="last">Last name *</label><input id="last" autocomplete="family-name" maxlength="60" required></div>
@@ -609,6 +618,11 @@ function tick(){
 tick(); setInterval(tick,1000);
 
 // Form
+$('fixMode').addEventListener('change', () => {
+  const on = $('fixMode').checked;
+  $('fixBox').hidden = !on;
+  $('entryForm').querySelector('button[type=submit]').textContent = on ? 'Fix my entry' : 'Add my name';
+});
 const STATES=['Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware','District of Columbia','Florida','Georgia','Hawaii','Idaho','Illinois','Indiana','Iowa','Kansas','Kentucky','Louisiana','Maine','Maryland','Massachusetts','Michigan','Minnesota','Mississippi','Missouri','Montana','Nebraska','Nevada','New Hampshire','New Jersey','New Mexico','New York','North Carolina','North Dakota','Ohio','Oklahoma','Oregon','Pennsylvania','Rhode Island','South Carolina','South Dakota','Tennessee','Texas','Utah','Vermont','Virginia','Washington','West Virginia','Wisconsin','Wyoming','Guam','Puerto Rico','U.S. Virgin Islands'];
 for (const st of STATES) { const o=document.createElement('option'); o.textContent=st; $('state').append(o); }
 if (CONFIG.apiUrl) $('previewNote').remove();
@@ -622,6 +636,9 @@ $('entryForm').addEventListener('submit', async e => {
   const two = !$('whichNurse').hidden;
   const gifted = (f.querySelector('input[name=gifted]:checked')||{}).value || '';
   if (two && !gifted) { status('Please tell us which Lucky Nurse you gifted.','warn'); return; }
+  const fixing = $('fixMode').checked;
+  const fixDigits = $('fixPhone').value.replace(/\D/g,'');
+  if (fixing && fixDigits.length < 10) { status('Please enter the full phone number you used before.','warn'); return; }
   const digits = $('phone').value.replace(/\D/g,'');
   if (digits.length < 10) { status('Please enter a full phone number.','warn'); return; }
   const entry = {
@@ -629,7 +646,8 @@ $('entryForm').addEventListener('submit', async e => {
     license: $('license').value, state: $('state').value,
     phone: digits, facebookName: $('fb').value.trim(),
     altPhone: $('altphone').value.replace(/\D/g,''), notes: $('notes').value.trim(),
-    giftedTo: two ? gifted : ''
+    giftedTo: two ? gifted : '',
+    fixPhone: fixing ? fixDigits : ''
   };
   const display = entry.firstName + ' ' + entry.lastName.charAt(0).toUpperCase() + '.';
   if (!CONFIG.apiUrl) {
@@ -644,11 +662,12 @@ $('entryForm').addEventListener('submit', async e => {
     status(d.message || 'Thank you!', d.ok ? 'ok' : 'warn');
     if (d.closed) { listKnown = true; listOpens = null; checkWindow(); }
     if (d.ok) {
+      if (d.fixed && d.oldEnding) { givers = givers.filter(n => !(n.trim().endsWith(d.oldEnding) && n.toLowerCase().startsWith(entry.firstName.toLowerCase().slice(0,3)))); }
       if (d.listName && !givers.includes(d.listName)) { givers.unshift(d.listName); renderGivers(); }
       f.reset(); setTimeout(loadGivers, 15000);
     }
   } catch { status('Something went wrong. Please try again in a minute.','warn'); }
-  btn.disabled = false; btn.textContent = 'Add my name';
+  btn.disabled = false; $('fixBox').hidden = !$('fixMode').checked; btn.textContent = $('fixMode').checked ? 'Fix my entry' : 'Add my name';
 });
 
 // Givers list
@@ -685,6 +704,17 @@ function checkWindow(){
   } else note.hidden = true;
 }
 setInterval(checkWindow, 30000);
+// Shows exactly what the sheet has: a blank Venmo ID means a blank card and no Venmo button.
+function setVenmo(n, handle, last4){
+  const ok = /^@[A-Za-z0-9_-]{2,}$/.test(handle || '');
+  $('rHandle'+n).textContent = ok ? handle : '—';
+  $('rLast4'+n).textContent = last4 || '—';
+  $('copyHandle'+n).hidden = !ok;
+  const b = $('venmoBtn'+n);
+  if (ok) { b.href = 'https://venmo.com/u/' + encodeURIComponent(handle.slice(1)); b.removeAttribute('aria-disabled'); }
+  else { b.removeAttribute('href'); b.setAttribute('aria-disabled','true'); }
+  if (!n) CONFIG.venmoHandle = ok ? handle : '';
+}
 async function loadRecipient(){
   if (!CONFIG.apiUrl) return;
   try {
@@ -694,14 +724,14 @@ async function loadRecipient(){
       $('rName').textContent = m ? m[2] : d.luckyNurse;
       $('rNote').textContent = m ? 'Lucky Nurse · ' + m[1] : (d.note || '');
     }
+    if (!d.luckyNurse2) { $('card2').hidden = true; $('doubleNote').hidden = true; $('whichNurse').hidden = true; $('pill1').textContent = 'LUCKY NURSE'; $('lnHead').textContent = 'Lucky Nurse'; }
     if (d.luckyNurse2) {
       const m2 = d.luckyNurse2.replace(/^\s*lucky nurse\s*(#?2)?[:\s-]*/i,'').match(/^\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(.+)$/);
       const nm2 = m2 ? m2[2] : d.luckyNurse2;
       $('rName2').textContent = nm2;
       $('rNote2').textContent = m2 ? 'Lucky Nurse · ' + m2[1] : '';
-      $('rHandle2').textContent = d.venmoHandle2 || '—';
-      if (d.last42) $('rLast42').textContent = d.last42; else $('last4box2').hidden = true;
-      if (d.venmoHandle2 && /^@[A-Za-z0-9_-]{2,}$/.test(d.venmoHandle2)) { const b2 = $('venmoBtn2'); b2.href = 'https://venmo.com/u/' + encodeURIComponent(d.venmoHandle2.slice(1)); b2.removeAttribute('aria-disabled'); }
+      setVenmo('2', d.venmoHandle2, d.last42);
+      $('last4box2').hidden = !d.last42;
       $('card2').hidden = false; $('doubleNote').hidden = false; $('whichNurse').hidden = false;
       $('pill1').textContent = 'LUCKY NURSE #1';
       $('lnHead').textContent = 'Lucky Nurses';
@@ -714,7 +744,7 @@ async function loadRecipient(){
     } else $('winner').hidden = true;
     if (d.youtubeUrl) setYouTube(d.youtubeUrl);
     if (d.members) $('stripMembers').textContent = d.members + ' members';
-    if (d.announcement) { $('notice').textContent = d.announcement; $('notice').hidden = false; }
+    if (d.announcement) { $('notice').textContent = d.announcement; $('notice').hidden = false; } else $('notice').hidden = true;
     listOpens = d.opens ? new Date(d.opens) : null; listCloses = d.closes ? new Date(d.closes) : null; listKnown = true; checkWindow();
     if (d.closes) {
       const c = new Date(d.closes);
@@ -724,11 +754,7 @@ async function loadRecipient(){
         tick();
       }
     }
-    if (d.last4) $('rLast4').textContent = d.last4;
-    if (d.venmoHandle && /^@[A-Za-z0-9_-]{2,}$/.test(d.venmoHandle)) {
-      $('rHandle').textContent = d.venmoHandle; CONFIG.venmoHandle = d.venmoHandle;
-      const b = $('venmoBtn'); b.href = 'https://venmo.com/u/' + encodeURIComponent(d.venmoHandle.slice(1)); b.removeAttribute('aria-disabled');
-    }
+    setVenmo('', d.venmoHandle, d.last4);
   } catch {}
 }
 
