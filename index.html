@@ -177,7 +177,7 @@ details[open] summary:after{transform:rotate(45deg)}
 details p{color:var(--muted);margin:12px 0 0}
 
 /* Social */
-.socials{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.socials{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
 .social{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;text-decoration:none;display:flex;flex-direction:column;gap:6px;transition:transform .15s,border-color .15s}
 .social:hover{transform:translateY(-3px);border-color:var(--gold)}
 .social .s-ic{width:44px;height:44px;border-radius:12px;background:var(--pine-3);color:var(--gold-2);display:grid;place-items:center;font-weight:800;font-size:18px;margin-bottom:8px}
@@ -484,6 +484,7 @@ footer small{display:block;margin-top:18px;color:#b8c7a6;font-size:12px}
         <a class="social" id="instagram" target="_blank" rel="noopener noreferrer"><span class="s-ic">◎</span><b>Instagram</b><small>Stay inspired</small></a>
         <a class="social" id="youtube" target="_blank" rel="noopener noreferrer"><span class="s-ic">▶</span><b>YouTube</b><small>Watch the live drawings</small></a>
         <a class="social" id="telegram" target="_blank" rel="noopener noreferrer"><span class="s-ic">✈</span><b>Telegram</b><small>Get updates</small></a>
+        <a class="social" id="messenger" target="_blank" rel="noopener noreferrer"><span class="s-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C6.5 2.5 2.2 6.5 2.2 11.6c0 2.9 1.4 5.4 3.6 7.1V22l3.3-1.8c.9.3 1.9.4 2.9.4 5.5 0 9.8-4 9.8-9.1S17.5 2.5 12 2.5zm1 12.2-2.5-2.7-4.9 2.7 5.4-5.7 2.6 2.7 4.8-2.7-5.4 5.7z"/></svg></span><b>Messenger</b><small>Join our Facebook Messenger to get updates</small></a>
       </div>
     </div>
   </section>
@@ -519,6 +520,7 @@ const CONFIG = {
   instagramUrl:   'https://www.instagram.com/justabucknurses/',
   youtubeUrl:     'https://www.youtube.com/watch?v=RJvgaoFMiB0',   // fallback until the sheet is connected
   channelUrl:     'https://www.youtube.com/@justabucknurses-2020',
+  messengerUrl:   'https://www.messenger.com/channel/JustABuckNurses',
   telegramUrl:    'https://t.me/+X55-7F1Z0nkyMzJh'
 };
 /* ============================================================ */
@@ -565,7 +567,7 @@ $('copyHandle2').addEventListener('click', async () => {
 });
 
 // Social links
-for (const k of ['facebook','instagram','youtube','telegram']) {
+for (const k of ['facebook','instagram','youtube','telegram','messenger']) {
   const u = k === 'youtube' ? CONFIG.channelUrl : CONFIG[k+'Url']; if (u && /^https:\/\//.test(u)) $(k).href = u;
 }
 
